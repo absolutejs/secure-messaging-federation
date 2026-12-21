@@ -1,3 +1,4 @@
+import { recordFederationOutcome, watchFederationCalls } from "./healthLog";
 import { canonicalBytes, digestCanonical, toBase64Url } from "./canonical";
 import { FederationError } from "./errors";
 import {
@@ -25,7 +26,12 @@ export const negotiateFederation = async (input: {
   readonly preferredProfileIds: readonly string[];
   readonly responderOffer: FederationOffer;
   readonly sessionId: string;
-}): Promise<FederationTranscript> => {
+}): Promise<FederationTranscript> =>
+  recordFederationOutcome("session", "negotiate", () => negotiate(input));
+
+const negotiate = async (
+  input: Parameters<typeof negotiateFederation>[0],
+): Promise<FederationTranscript> => {
   validateOffer(input.initiatorOffer, input.now, input.limits);
   validateOffer(input.responderOffer, input.now, input.limits);
   requireToken(input.sessionId, "Session ID");
@@ -77,7 +83,15 @@ export const confirmFederationTranscript = async (input: {
   readonly domain: string;
   readonly signatureProvider: FederationSignatureProvider;
   readonly transcript: FederationTranscript;
-}): Promise<FederationConfirmation> => {
+}): Promise<FederationConfirmation> =>
+  confirmTranscript({
+    ...input,
+    signatureProvider: watchFederationCalls("signer", input.signatureProvider),
+  });
+
+const confirmTranscript = async (
+  input: Parameters<typeof confirmFederationTranscript>[0],
+): Promise<FederationConfirmation> => {
   const transcriptHash = await digestCanonical(input.transcript);
   return Object.freeze({
     domain: input.domain,
@@ -98,7 +112,20 @@ export const activateFederationSession = async (input: {
   readonly responderOffer: FederationOffer;
   readonly signatureProvider: FederationSignatureProvider;
   readonly transcript: FederationTranscript;
-}): Promise<FederationSession> => {
+}): Promise<FederationSession> =>
+  recordFederationOutcome("session", "activate", () =>
+    activateSession({
+      ...input,
+      signatureProvider: watchFederationCalls(
+        "signer",
+        input.signatureProvider,
+      ),
+    }),
+  );
+
+const activateSession = async (
+  input: Parameters<typeof activateFederationSession>[0],
+): Promise<FederationSession> => {
   const transcriptHash = await digestCanonical(input.transcript);
   const [initiatorOfferHash, responderOfferHash] = await Promise.all([
     digestCanonical(input.initiatorOffer),

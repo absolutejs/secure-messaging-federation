@@ -74,6 +74,34 @@ mandate ID before evidence can be sealed. Applications should show the recipient
 reason, messages, destination moderation key, and disclosure scope outside
 model-controlled content.
 
+## Health checks
+
+`@absolutejs/secure-messaging-federation/health` gives `@absolutejs/health` described checks, all for the team.
+
+```ts
+import { createHealthChecker } from "@absolutejs/health";
+import { createFederationHealthChecks } from "@absolutejs/secure-messaging-federation/health";
+
+const checker = createHealthChecker({
+  checks: createFederationHealthChecks(),
+});
+```
+
+Nothing to wire: the functions record each call to the signature provider, the replay store and the abuse-evidence provider, and how negotiations and incoming envelopes went. Delivery bridges record the transport by wrapping it with `watchFederationTransport`. Messages name calls and outcome kinds only, never a domain, session, route, envelope or payload.
+
+Our own dependencies failing fails a check. Peers refusing to negotiate, or sending envelopes that don't verify, only warns: other servers control those, and one shouldn't be able to fail our health.
+
+| Check                  | Fails or warns when                                                                                                      |
+| ---------------------- | ------------------------------------------------------------------------------------------------------------------------ |
+| `federation_signer`    | The signature provider throws. 3 in a row, or half of 5 or more, fails; refused credentials fail at once.                |
+| `federation_replay`    | The replay store fails. Missing tables fail at once.                                                                     |
+| `federation_transport` | The transport fails to send, receive or acknowledge.                                                                     |
+| `federation_evidence`  | The abuse-evidence provider fails, so abuse can't be reported.                                                           |
+| `federation_sessions`  | Negotiations keep being refused: no common profile, mismatched offers, bad signatures, expired offers. Warns only.       |
+| `federation_inbound`   | Envelopes keep being refused: bad signatures, expired, malformed or over the limits. Duplicates don't count. Warns only. |
+
+Options: `windowMs` (15 min), `failAfter` (3), `graceMs` (2 min), `exclude`, `describe` and `group`. `@absolutejs/health` is an optional peer.
+
 ## License
 
 Apache-2.0
