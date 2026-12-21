@@ -1,3 +1,4 @@
+import { recordFederationOutcome, watchFederationCalls } from "./healthLog";
 import { canonicalBytes } from "./canonical";
 import { FederationError } from "./errors";
 import {
@@ -77,7 +78,15 @@ export const signFederationEnvelope = async (input: {
   readonly now: number;
   readonly session: FederationSession;
   readonly signatureProvider: FederationSignatureProvider;
-}): Promise<SignedFederationEnvelope> => {
+}): Promise<SignedFederationEnvelope> =>
+  signEnvelope({
+    ...input,
+    signatureProvider: watchFederationCalls("signer", input.signatureProvider),
+  });
+
+const signEnvelope = async (
+  input: Parameters<typeof signFederationEnvelope>[0],
+): Promise<SignedFederationEnvelope> => {
   const destinationDomain =
     input.session.initiatorDomain === input.localDomain
       ? input.session.responderDomain
@@ -108,7 +117,21 @@ export const verifyFederationEnvelope = async (input: {
   readonly session: FederationSession;
   readonly signatureProvider: FederationSignatureProvider;
   readonly signed: SignedFederationEnvelope;
-}): Promise<FederationEnvelope> => {
+}): Promise<FederationEnvelope> =>
+  recordFederationOutcome("inbound", "envelope", () =>
+    verifyEnvelope({
+      ...input,
+      signatureProvider: watchFederationCalls(
+        "signer",
+        input.signatureProvider,
+      ),
+      replayStore: watchFederationCalls("replay", input.replayStore),
+    }),
+  );
+
+const verifyEnvelope = async (
+  input: Parameters<typeof verifyFederationEnvelope>[0],
+): Promise<FederationEnvelope> => {
   const envelope = input.signed.envelope;
   const originDomain =
     input.session.initiatorDomain === input.localDomain

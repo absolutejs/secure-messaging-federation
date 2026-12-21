@@ -1,3 +1,4 @@
+import { watchFederationCalls } from "./healthLog";
 import { FederationError } from "./errors";
 import {
   FEDERATION_CONTRACT,
@@ -41,7 +42,15 @@ export const createFederationAbuseReport = async (input: {
   readonly recipientKeyId: string;
   readonly reportId: string;
   readonly roomId: string;
-}): Promise<FederationAbuseReport> => {
+}): Promise<FederationAbuseReport> =>
+  createAbuseReport({
+    ...input,
+    evidenceProvider: watchFederationCalls("evidence", input.evidenceProvider),
+  });
+
+const createAbuseReport = async (
+  input: Parameters<typeof createFederationAbuseReport>[0],
+): Promise<FederationAbuseReport> => {
   validateAuthorization(input.authorization);
   requireToken(input.reportId, "Report ID");
   requireToken(input.roomId, "Room ID");
