@@ -102,6 +102,15 @@ Our own dependencies failing fails a check. Peers refusing to negotiate, or send
 
 Options: `windowMs` (15 min), `failAfter` (3), `graceMs` (2 min), `exclude`, `describe` and `group`. `@absolutejs/health` is an optional peer.
 
+Failures are classified through their causes, including the reasons inside an
+`AggregateError`, which is how fetch reports a host with several addresses.
+Postgres SQLSTATEs (including refused credentials, 28P01 and 28000) and Redis
+error words (`NOAUTH`, `WRONGPASS`, `READONLY`, `OOM`, `LOADING`, `BUSY`) are
+read. Adapters can say a kind themselves with
+`federationFailure(kind, message, { cause })`. That, along with
+`watchFederationCalls`, `recordFederationOutcome` and the `recordFederation*`
+recorders, is exported from `@absolutejs/secure-messaging-federation/health`.
+
 ## License
 
 Apache-2.0

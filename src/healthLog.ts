@@ -165,8 +165,15 @@ const causesOf = (error: unknown) => {
     chain.length < MAX_CAUSES &&
     !chain.includes(link);
     link = read(link, "cause")
-  )
+  ) {
     chain.push(link);
+    // fetch reports a host with several addresses as an AggregateError whose
+    // reasons are in `errors`, not `cause`.
+    const errors = read(link, "errors");
+    if (Array.isArray(errors))
+      for (const each of errors.slice(0, MAX_CAUSES))
+        if (each instanceof Object && !chain.includes(each)) chain.push(each);
+  }
   return chain;
 };
 
@@ -188,6 +195,7 @@ const sqlStateOf = (error: unknown) =>
   );
 
 const SQL_STATES: ReadonlyArray<[RegExp, FederationFailureKind]> = [
+  [/^28P01$|^28000$/u, "credentials"],
   [/^42P01$|^42703$|^42883$/u, "schema"],
   [/^42501$/u, "permission"],
   [/^25006$/u, "readonly"],
@@ -198,7 +206,66 @@ const SQL_STATES: ReadonlyArray<[RegExp, FederationFailureKind]> = [
   [/^40001$|^40P01$/u, "conflict"],
 ];
 
+const FAILURE_KINDS: ReadonlySet<string> = new Set<FederationFailureKind>([
+  "authentication",
+  "busy",
+  "conflict",
+  "credentials",
+  "down",
+  "downgrade",
+  "error",
+  "expired",
+  "full",
+  "invalid",
+  "permission",
+  "policy",
+  "readonly",
+  "rejected",
+  "replay",
+  "schema",
+  "timeout",
+  "unsupported",
+]);
+
+/** The property an adapter sets on an error (or its cause) to say what kind of
+ *  failure it is, when only the adapter knows. */
+export const FEDERATION_FAILURE = "federationFailure";
+
+/**
+ * An error that says its kind, for an adapter to throw (or pass as `cause`).
+ * Only the name and the kind are read; the message never reaches the log.
+ */
+export const federationFailure = (
+  kind: FederationFailureKind,
+  message = "Federation failed",
+  options: { cause?: unknown; name?: string } = {},
+): Error & { federationFailure: FederationFailureKind } => {
+  const error = new Error(
+    message,
+    options.cause === undefined ? undefined : { cause: options.cause },
+  );
+  if (options.name) error.name = options.name;
+  return Object.assign(error, { federationFailure: kind });
+};
+
+/* Redis answers with an error word first: NOAUTH, READONLY, OOM... */
+const REDIS: ReadonlyArray<[RegExp, FederationFailureKind]> = [
+  [/^(?:NOAUTH|WRONGPASS)\b/u, "credentials"],
+  [/^NOPERM\b/u, "permission"],
+  [/^READONLY\b/u, "readonly"],
+  [/^OOM\b/u, "full"],
+  [/^(?:LOADING|BUSY|TRYAGAIN|MASTERDOWN|CLUSTERDOWN)\b/u, "busy"],
+];
+
 const kindOf = (error: unknown): FederationFailureKind => {
+  const hinted = read(error, FEDERATION_FAILURE);
+  if (typeof hinted === "string" && FAILURE_KINDS.has(hinted))
+    return hinted as FederationFailureKind;
+  const message = read(error, "message");
+  const redis =
+    typeof message === "string" &&
+    REDIS.find(([pattern]) => pattern.test(message));
+  if (redis) return redis[1];
   const state = sqlStateOf(error);
   const known = state && SQL_STATES.find(([pattern]) => pattern.test(state));
   if (known) return known[1];
@@ -211,6 +278,7 @@ const kindOf = (error: unknown): FederationFailureKind => {
   const text = [
     read(error, "name"),
     read(error, "code"),
+    read(error, "errno"),
     read(error, "message"),
   ]
     .filter((part) => typeof part === "string")
@@ -232,7 +300,9 @@ const kindOf = (error: unknown): FederationFailureKind => {
   if (
     status === 401 ||
     status === 403 ||
-    /unauthori[sz]ed|forbidden|invalid api key/iu.test(text)
+    /unauthori[sz]ed|forbidden|invalid api key|password authentication failed/iu.test(
+      text,
+    )
   )
     return "credentials";
   if (status === 429) return "busy";
