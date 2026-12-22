@@ -87,7 +87,7 @@ const checker = createHealthChecker({
 });
 ```
 
-Nothing to wire: the functions record each call to the signature provider, the replay store and the abuse-evidence provider, and how negotiations and incoming envelopes went. Delivery bridges record the transport by wrapping it with `watchFederationTransport`. Messages name calls and outcome kinds only, never a domain, session, route, envelope or payload.
+Nothing to wire: the functions record each call to the signature provider, the replay store and the abuse-evidence provider, and how negotiations and incoming envelopes went. Delivery bridges record the transport by wrapping it with `watchFederationTransport`, and their route and session directory under the `directory` series. Messages name calls and outcome kinds only, never a domain, session, route, envelope or payload.
 
 Our own dependencies failing fails a check. Peers refusing to negotiate, or sending envelopes that don't verify, only warns: other servers control those, and one shouldn't be able to fail our health.
 
@@ -96,6 +96,7 @@ Our own dependencies failing fails a check. Peers refusing to negotiate, or send
 | `federation_signer`    | The signature provider throws. 3 in a row, or half of 5 or more, fails; refused credentials fail at once.                |
 | `federation_replay`    | The replay store fails. Missing tables fail at once.                                                                     |
 | `federation_transport` | The transport fails to send, receive or acknowledge.                                                                     |
+| `federation_directory` | The app's route and session directory (usually its database) fails, so messages can't be routed.                         |
 | `federation_evidence`  | The abuse-evidence provider fails, so abuse can't be reported.                                                           |
 | `federation_sessions`  | Negotiations keep being refused: no common profile, mismatched offers, bad signatures, expired offers. Warns only.       |
 | `federation_inbound`   | Envelopes keep being refused: bad signatures, expired, malformed or over the limits. Duplicates don't count. Warns only. |

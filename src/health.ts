@@ -49,6 +49,7 @@ export type FederationHealthCheckName =
   | "federation_signer"
   | "federation_replay"
   | "federation_transport"
+  | "federation_directory"
   | "federation_evidence"
   | "federation_sessions"
   | "federation_inbound";
@@ -292,6 +293,21 @@ export const createFederationHealthChecks = (
       judge("transport", {
         failed: "Calling the federation transport failed",
         working: "The federation transport answers",
+      }),
+  );
+
+  add(
+    "federation_directory",
+    {
+      impact: "partial_outage",
+      summary:
+        "The app's route and session directory fails (usually its database), so messages can't be routed to or from other servers. Recorded by delivery bridges.",
+      title: "Federation routing directory",
+    },
+    () =>
+      judge("directory", {
+        failed: "Looking up federation routes failed",
+        working: "Federation routes resolve",
       }),
   );
 

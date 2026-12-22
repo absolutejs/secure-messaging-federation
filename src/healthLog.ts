@@ -8,7 +8,13 @@
 // kinds are kept: never a domain, session, route, envelope id or payload.
 
 export type FederationHealthSeries =
-  "evidence" | "inbound" | "replay" | "session" | "signer" | "transport";
+  | "directory"
+  | "evidence"
+  | "inbound"
+  | "replay"
+  | "session"
+  | "signer"
+  | "transport";
 
 export type FederationFailureKind =
   | "authentication"
