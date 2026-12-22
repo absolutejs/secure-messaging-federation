@@ -32,7 +32,17 @@ import {
 
 export {
   clearFederationHealthLog,
+  FEDERATION_FAILURE,
+  federationFailure,
+  federationFailureKind,
+  recordFederationFailure,
+  recordFederationOutcome,
+  recordFederationProblem,
+  recordFederationSuccess,
+  watchFederationCalls,
+  type FederationFailureKind,
   type FederationHealthEvent,
+  type FederationHealthSeries,
 } from "./healthLog";
 
 export type FederationHealthCheckName =
