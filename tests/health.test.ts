@@ -12,6 +12,7 @@ import {
 } from "../src";
 import {
   clearFederationHealthLog,
+  watchFederationCalls,
   createFederationHealthChecks,
   type FederationHealthCheckName,
 } from "../src/health";
@@ -74,6 +75,7 @@ describe("federation health", () => {
       "federation_signer",
       "federation_replay",
       "federation_transport",
+      "federation_directory",
       "federation_evidence",
       "federation_sessions",
       "federation_inbound",
@@ -269,5 +271,24 @@ describe("federation health", () => {
     expect(evidence.status).toBe("fail");
     expect(evidence.message).toContain("refuses the app's credentials");
     expect(JSON.stringify(evidence)).not.toContain("private evidence");
+  });
+});
+
+describe("federation routing directory", () => {
+  test("a directory that keeps failing fails, and names the lookup", async () => {
+    clearFederationHealthLog();
+    const directory = watchFederationCalls("directory", {
+      resolveOutboundRoute: async () => {
+        throw Object.assign(new Error("Connection terminated"), {
+          code: "57P01",
+        });
+      },
+    });
+    for (let attempt = 0; attempt < 3; attempt += 1)
+      await expect(directory.resolveOutboundRoute()).rejects.toThrow();
+    const result = await run("federation_directory");
+    expect(result.status).toBe("fail");
+    expect(result.observed?.failing).toEqual(["resolveOutboundRoute"]);
+    clearFederationHealthLog();
   });
 });

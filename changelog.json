@@ -5,6 +5,21 @@
 		{
 			"changes": [
 				{
+					"kind": "added",
+					"summary": "A 'directory' health series and the federation_directory check (partial outage): delivery bridges record the app's route and session lookups, so a broken directory database fails health instead of passing for a peer's refusal or not showing at all",
+					"symbols": [
+						"createFederationHealthChecks",
+						"FederationHealthCheckName",
+						"FederationHealthSeries"
+					]
+				}
+			],
+			"date": "2026-12-22",
+			"version": "0.1.5"
+		},
+		{
+			"changes": [
+				{
 					"kind": "fixed",
 					"summary": "Failures inside an AggregateError (how fetch reports a host with several addresses) are classified; refused Postgres credentials (28P01, 28000), 'password authentication failed' and Redis error words (NOAUTH, WRONGPASS, NOPERM, READONLY, OOM, LOADING, BUSY) no longer read as plain errors",
 					"symbols": [
