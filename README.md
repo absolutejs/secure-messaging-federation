@@ -115,3 +115,15 @@ recorders, is exported from `@absolutejs/secure-messaging-federation/health`.
 ## License
 
 Apache-2.0
+
+## Migration to 0.2
+
+Stop old writers on both peers. Compare queued frames, committed application records and acknowledgements offline. Preserve prior replay keys and signed envelopes. Quarantine missing history externally and reconcile it before enabling new routes. Use fresh session IDs for new traffic. Existing replay claims alone cannot establish completed application delivery.
+
+Apply FEDERATION_POSTGRES_SCHEMA and use createPostgresFederationStore per verified tenant, device and local domain. Pass a durable PostgreSQL runner with transaction-scoped query, a trusted clock, limits, signatureProvider, capacity and leaseMs up to 300000. Keep synchronous commits enabled. See tests/inbox.test.ts for the Bun SQL runner. Run bash tests/verifyInbox.sh with Docker. Other stores must implement FederationInbox and FederationJournal with equivalent transactional semantics.
+
+The host resolves each opaque route to a current session and conversation. It must verify device ownership, domain and current session authorization in authority.authorize. Use authoritative local reads with deadlines and avoid reentering the store under its device lock. Authenticate before enqueue. Only accept one destination scope per HTTPS batch. Unknown routes and unauthenticated input fail admission. A retained envelope with lost permission blocks its conversation until review. Apply transport rate and storage limits and monitor pending() per device.
+
+Lease one ordered conversation batch per device. Acknowledge only after durable application commit. Expired leases receive a fresh cursor for the original work. Stale cursors fail and duplicate committed acknowledgements succeed. Keep application writes behind the protected Secure Messaging ledger. For pending reviews verify the operator in authority.review and supply the current reviewId, evidence, reason and decision to review(). Only revoked entries can be released after fresh checks. Discard expired or conflicting entries after review and check membership convergence. Preserve tombstones, review history and the original outgoing journal across restore. Plan retention and storage quotas for these durable records.
+
+authenticateFederationEnvelope checks the envelope without consuming a replay claim. Never use it alone for delivery. verifyFederationEnvelope retains the original one-shot replay semantics for standalone use.

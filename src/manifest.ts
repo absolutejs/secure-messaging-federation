@@ -10,6 +10,7 @@ export const manifest = defineManifest<{
   discovery: {
     audiences: ["app-developers", "security-teams", "agent-hosts"],
     intents: [
+      "lease a durable PostgreSQL federation inbox and review quarantined deliveries",
       "federate encrypted messaging across provider domains",
       "negotiate an exact secure messaging profile without downgrade",
       "authenticate remote provider envelopes before delivery",

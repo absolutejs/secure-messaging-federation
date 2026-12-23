@@ -5,6 +5,24 @@
 		{
 			"changes": [
 				{
+					"kind": "breaking",
+					"summary": "Validate session boundaries and provide durable inbox leases and signed envelope storage.",
+					"migration": {
+						"instruction": "Use authenticateFederationEnvelope with the durable inbox and retain verifyFederationEnvelope only for single-use standalone verification.",
+						"manual": true
+					},
+					"symbols": [
+						"verifyFederationEnvelope",
+						"signFederationEnvelope"
+					]
+				}
+			],
+			"date": "2026-12-22",
+			"version": "0.2.0"
+		},
+		{
+			"changes": [
+				{
 					"kind": "added",
 					"summary": "A 'directory' health series and the federation_directory check (partial outage): delivery bridges record the app's route and session lookups, so a broken directory database fails health instead of passing for a peer's refusal or not showing at all",
 					"symbols": [

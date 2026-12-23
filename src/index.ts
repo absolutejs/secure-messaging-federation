@@ -8,3 +8,4 @@ export * from "./transport";
 export * from "./wire";
 export { FEDERATION_CONTRACT } from "./types";
 export type * from "./types";
+export * from "./inbox";

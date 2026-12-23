@@ -28,6 +28,26 @@ const validateEnvelope = (input: {
     now,
     session,
   } = input;
+  if (
+    !Number.isSafeInteger(now) ||
+    !Number.isSafeInteger(session.expiresAt) ||
+    ![session.initiatorDomain, session.responderDomain].includes(
+      envelope.destinationDomain,
+    ) ||
+    ![
+      limits.maximumFrameBytes,
+      limits.maximumTtlMs,
+      session.profile.maximumFrameBytes,
+    ].every((n) => Number.isSafeInteger(n) && n > 0) ||
+    !Number.isSafeInteger(limits.maximumClockSkewMs) ||
+    limits.maximumClockSkewMs < 0 ||
+    !(envelope.payload instanceof Uint8Array) ||
+    !["application", "welcome", "proposal", "commit"].includes(envelope.kind)
+  )
+    throw new FederationError(
+      "invalid-input",
+      "Invalid session, limits or envelope.",
+    );
   if (envelope.contract !== FEDERATION_CONTRACT)
     throw new FederationError(
       "unsupported",
@@ -64,6 +84,7 @@ const validateEnvelope = (input: {
     !Number.isSafeInteger(envelope.createdAt) ||
     !Number.isSafeInteger(envelope.expiresAt) ||
     envelope.createdAt > now + limits.maximumClockSkewMs ||
+    envelope.expiresAt <= envelope.createdAt ||
     envelope.expiresAt <= now ||
     envelope.expiresAt > session.expiresAt ||
     envelope.expiresAt - envelope.createdAt > limits.maximumTtlMs
@@ -81,6 +102,8 @@ export const signFederationEnvelope = async (input: {
 }): Promise<SignedFederationEnvelope> =>
   signEnvelope({
     ...input,
+    envelope: structuredClone(input.envelope),
+    session: structuredClone(input.session),
     signatureProvider: watchFederationCalls("signer", input.signatureProvider),
   });
 
@@ -129,9 +152,15 @@ export const verifyFederationEnvelope = async (input: {
     }),
   );
 
-const verifyEnvelope = async (
-  input: Parameters<typeof verifyFederationEnvelope>[0],
+/** Authenticate without consuming a replay key. Only hand the result to a durable inbox. */
+export const authenticateFederationEnvelope = async (
+  input: Omit<Parameters<typeof verifyFederationEnvelope>[0], "replayStore">,
 ): Promise<FederationEnvelope> => {
+  input = {
+    ...input,
+    signed: structuredClone(input.signed),
+    session: structuredClone(input.session),
+  };
   const envelope = input.signed.envelope;
   const originDomain =
     input.session.initiatorDomain === input.localDomain
@@ -146,18 +175,24 @@ const verifyEnvelope = async (
     session: input.session,
   });
   if (
-    !(await input.signatureProvider.verify({
+    (await input.signatureProvider.verify({
       destinationDomain: envelope.destinationDomain,
       expectedDomain: envelope.originDomain,
       payload: canonicalBytes(envelope),
       purpose: "federation-envelope",
       signature: input.signed.signature,
-    }))
+    })) !== true
   )
     throw new FederationError(
       "authentication-failed",
       "Envelope signature is invalid.",
     );
+  return envelope;
+};
+const verifyEnvelope = async (
+  input: Parameters<typeof verifyFederationEnvelope>[0],
+): Promise<FederationEnvelope> => {
+  const envelope = await authenticateFederationEnvelope(input);
   if (
     (await input.replayStore.claim({
       expiresAt: envelope.expiresAt,
