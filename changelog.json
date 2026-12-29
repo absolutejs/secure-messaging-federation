@@ -5,12 +5,22 @@
 		{
 			"changes": [
 				{
+					"kind": "added",
+					"summary": "Ship offline secure-messaging-federation diagnostics through the ./diagnostics export for Doctor 0.147.0 and later."
+				}
+			],
+			"date": "2026-12-29",
+			"version": "0.2.1"
+		},
+		{
+			"changes": [
+				{
 					"kind": "breaking",
-					"summary": "Validate session boundaries and provide durable inbox leases and signed envelope storage.",
 					"migration": {
 						"instruction": "Use authenticateFederationEnvelope with the durable inbox and retain verifyFederationEnvelope only for single-use standalone verification.",
 						"manual": true
 					},
+					"summary": "Validate session boundaries and provide durable inbox leases and signed envelope storage.",
 					"symbols": [
 						"verifyFederationEnvelope",
 						"signFederationEnvelope"
